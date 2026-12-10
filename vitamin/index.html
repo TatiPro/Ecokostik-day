@@ -1,0 +1,916 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Витаминная цепочка</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+    color: #eee;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px;
+    touch-action: none;
+  }
+  #app { width: 100%; max-width: 900px; }
+
+  .screen {
+    background: rgba(30, 40, 60, 0.95);
+    border-radius: 16px;
+    padding: 30px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+    text-align: center;
+  }
+  .screen h1 {
+    font-size: 2.2em;
+    margin-bottom: 12px;
+    background: linear-gradient(90deg, #ffd700, #ff8c00);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .screen p.desc {
+    font-size: 1.05em;
+    line-height: 1.5;
+    margin-bottom: 18px;
+    color: #ccc;
+  }
+  .example-row {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    margin: 15px 0 25px;
+    flex-wrap: wrap;
+  }
+  .example-cell {
+    flex: 1;
+    min-width: 180px;
+    max-width: 260px;
+    padding: 12px;
+    border-radius: 8px;
+    font-size: 0.85em;
+    line-height: 1.3;
+  }
+  .example-cell.vitamin {
+    background: linear-gradient(135deg, #4a3f00, #6b5a00);
+    border: 2px solid #ffd700;
+    color: #ffe97a;
+    font-weight: bold;
+  }
+  .example-cell.fact {
+    background: linear-gradient(135deg, #1e3a5f, #2a4d7a);
+    border: 2px solid #4aa3ff;
+    color: #cfe6ff;
+  }
+  .example-cell.product {
+    background: linear-gradient(135deg, #1e4a2e, #2a6b40);
+    border: 2px solid #4aff8c;
+    color: #c8ffd8;
+  }
+  .btn {
+    background: linear-gradient(90deg, #ffd700, #ff8c00);
+    color: #1a1a2e;
+    border: none;
+    padding: 14px 40px;
+    font-size: 1.2em;
+    font-weight: bold;
+    border-radius: 30px;
+    cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.15s;
+    box-shadow: 0 4px 15px rgba(255, 165, 0, 0.4);
+  }
+  .btn:hover { transform: scale(1.05); box-shadow: 0 6px 20px rgba(255, 165, 0, 0.6); }
+  .btn:active { transform: scale(0.98); }
+
+  #gameScreen { display: none; }
+  .game-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+    padding: 0 5px;
+  }
+  .score-box { font-size: 1.1em; color: #ffd700; font-weight: bold; }
+  .game-title { font-size: 1.1em; color: #aaa; }
+
+  #boardWrap {
+    position: relative;
+    background: #0d1420;
+    border-radius: 12px;
+    box-shadow: inset 0 0 40px rgba(0,0,0,0.8);
+    height: 520px;
+    width: 100%;
+    overflow: hidden;
+  }
+  #redLine {
+    position: absolute;
+    left: 0; right: 0;
+    height: 3px;
+    background: #ff3b3b;
+    box-shadow: 0 0 12px #ff3b3b, 0 0 24px #ff3b3b;
+    z-index: 10;
+    top: 0;
+  }
+  #scene { position: absolute; inset: 0; }
+
+  .block {
+    position: absolute;
+    border-radius: 8px;
+    padding: 6px 5px;
+    font-size: 0.78em;
+    line-height: 1.2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    cursor: pointer;
+    user-select: none;
+    box-sizing: border-box;
+    transition: top 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.15s ease;
+    will-change: top;
+  }
+  .block.vitamin {
+    background: linear-gradient(135deg, #4a3f00, #6b5a00);
+    border: 2px solid #ffd700;
+    color: #ffe97a;
+    font-weight: bold;
+    font-size: 1.05em;
+  }
+  .block.fact {
+    background: linear-gradient(135deg, #1e3a5f, #2a4d7a);
+    border: 2px solid #4aa3ff;
+    color: #cfe6ff;
+  }
+  .block.product {
+    background: linear-gradient(135deg, #1e4a2e, #2a6b40);
+    border: 2px solid #4aff8c;
+    color: #c8ffd8;
+  }
+
+  .block.selected {
+    box-shadow: 0 0 0 3px #fff, 0 0 20px #fff, 0 0 35px #ffd700;
+    z-index: 20;
+    animation: selectedPulse 0.9s ease-in-out infinite;
+  }
+  @keyframes selectedPulse {
+    0%, 100% { box-shadow: 0 0 0 3px #fff, 0 0 20px #fff, 0 0 35px #ffd700; }
+    50%      { box-shadow: 0 0 0 4px #fff, 0 0 30px #fff, 0 0 55px #ffd700; }
+  }
+
+  .block.swapping {
+    animation: swapPulse 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  @keyframes swapPulse {
+    0%   { transform: scale(1); }
+    45%  { transform: scale(0.85); filter: brightness(1.5); }
+    100% { transform: scale(1); filter: brightness(1); }
+  }
+
+  .block.burn {
+    animation: burnOut 0.4s ease-in forwards;
+    z-index: 30;
+  }
+  @keyframes burnOut {
+    0% { transform: scale(1); opacity: 1; filter: brightness(1); }
+    50% { transform: scale(1.15); opacity: 0.9; filter: brightness(2.5); }
+    100% { transform: scale(0); opacity: 0; filter: brightness(3); }
+  }
+
+  .falling-block {
+    position: absolute;
+    border-radius: 8px;
+    padding: 6px 5px;
+    font-size: 0.78em;
+    line-height: 1.2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    user-select: none;
+    z-index: 7;
+    pointer-events: none;
+    box-sizing: border-box;
+  }
+  .falling-block.vitamin {
+    background: linear-gradient(135deg, #4a3f00, #6b5a00);
+    border: 2px solid #ffd700;
+    color: #ffe97a;
+    font-weight: bold;
+    font-size: 1.05em;
+  }
+  .falling-block.fact {
+    background: linear-gradient(135deg, #1e3a5f, #2a4d7a);
+    border: 2px solid #4aa3ff;
+    color: #cfe6ff;
+  }
+  .falling-block.product {
+    background: linear-gradient(135deg, #1e4a2e, #2a6b40);
+    border: 2px solid #4aff8c;
+    color: #c8ffd8;
+  }
+
+  #controlsWrap {
+    display: flex;
+    justify-content: center;
+    gap: 15px;
+    margin-top: 12px;
+  }
+  
+  #speedBtn {
+    background: linear-gradient(135deg, #2a4d7a, #1e3a5f);
+    border: 2px solid #4aa3ff;
+    color: #cfe6ff;
+    font-size: 1em;
+    font-weight: bold;
+    padding: 10px 28px;
+    border-radius: 30px;
+    cursor: pointer;
+    transition: transform 0.12s, box-shadow 0.15s, background 0.15s;
+    box-shadow: 0 3px 12px rgba(74, 163, 255, 0.3);
+    user-select: none;
+  }
+  #speedBtn:hover {
+    transform: scale(1.06);
+    box-shadow: 0 4px 18px rgba(74, 163, 255, 0.6);
+    background: linear-gradient(135deg, #3a5d8a, #2a4d7a);
+  }
+  #speedBtn:active { transform: scale(0.96); }
+
+  #finishBtn {
+    background: linear-gradient(135deg, #7a2a2a, #5f1e1e);
+    border: 2px solid #ff4a4a;
+    color: #ffcfcf;
+    font-size: 1em;
+    font-weight: bold;
+    padding: 10px 28px;
+    border-radius: 30px;
+    cursor: pointer;
+    transition: transform 0.12s, box-shadow 0.15s, background 0.15s;
+    box-shadow: 0 3px 12px rgba(255, 74, 74, 0.3);
+    user-select: none;
+  }
+  #finishBtn:hover {
+    transform: scale(1.06);
+    box-shadow: 0 4px 18px rgba(255, 74, 74, 0.6);
+    background: linear-gradient(135deg, #8a3a3a, #7a2a2a);
+  }
+  #finishBtn:active { transform: scale(0.96); }
+
+  #factPopup {
+    position: fixed;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-120px);
+    background: linear-gradient(135deg, #2a6b40, #1e4a2e);
+    border: 2px solid #4aff8c;
+    border-radius: 12px;
+    padding: 14px 20px;
+    max-width: 90%;
+    color: #e0ffe8;
+    font-size: 0.9em;
+    line-height: 1.4;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.5);
+    transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+    z-index: 100;
+    text-align: center;
+  }
+  #factPopup.show { transform: translateX(-50%) translateY(0); }
+
+  #gameOverScreen .final-list {
+    text-align: left;
+    max-width: 500px;
+    margin: 0 auto 20px;
+    max-height: 300px;
+    overflow-y: auto;
+  }
+  #gameOverScreen .final-item {
+    background: rgba(255,255,255,0.05);
+    border-left: 3px solid #ffd700;
+    padding: 8px 12px;
+    margin-bottom: 6px;
+    border-radius: 6px;
+    font-size: 0.85em;
+    line-height: 1.3;
+  }
+  #gameOverScreen { display: none; }
+
+  @media (max-width: 500px) {
+    #boardWrap { height: 440px; }
+    .block, .falling-block { font-size: 0.65em; padding: 4px 3px; }
+    .block.vitamin, .falling-block.vitamin { font-size: 0.85em; }
+    .screen { padding: 18px; }
+    .screen h1 { font-size: 1.6em; }
+    .example-cell { min-width: 100%; max-width: 100%; }
+    #controlsWrap { flex-direction: column; gap: 8px; }
+    #speedBtn, #finishBtn { width: 100%; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <div class="screen" id="startScreen">
+    <h1>🧩 Витаминная цепочка</h1>
+    <p class="desc">
+      Собирай горизонтальные тройки: <b>витамин</b> + <b>описание</b> + <b>продукт</b> одной цепочки.<br>
+      Блоки медленно падают сверху. Меняй местами соседние блоки <b>внутри колонки</b>, нажимая на них.<br>
+      Жми <b>⬇ Ускорить</b> или свайпни вниз, чтобы новый блок упал быстрее.<br>
+      Не дай башне дойти до <b style="color:#ff3b3b">красной линии</b>!
+    </p>
+    <p class="desc" style="margin-bottom:8px;"><b>Пример правильной цепочки:</b></p>
+    <div class="example-row">
+      <div class="example-cell vitamin">B12</div>
+      <div class="example-cell fact">Нужен для нервов и крови, переносит кислород</div>
+      <div class="example-cell product">Мясо, рыба, яйца</div>
+    </div>
+    <button class="btn" onclick="startGame()">▶ Начать игру</button>
+    <p class="hint" style="margin-top:15px; font-size:0.85em; color:#888;">Клик по блоку → клик по соседу в той же колонке — поменять местами</p>
+  </div>
+
+  <div id="gameScreen">
+    <div class="game-header">
+      <div class="game-title">🧩 Витаминная цепочка</div>
+      <div class="score-box">Очки: <span id="scoreVal">0</span></div>
+    </div>
+    <div id="boardWrap">
+      <div id="scene"></div>
+      <div id="redLine"></div>
+    </div>
+    
+    <div id="controlsWrap">
+      <button id="speedBtn" onclick="speedUp()">⬇ Ускорить</button>
+      <button id="finishBtn" onclick="endGame()">Завершить</button>
+    </div>
+  </div>
+
+  <div class="screen" id="gameOverScreen">
+    <h1>💥 Игра окончена!</h1>
+    <p class="desc">Ты собрал цепочек: <b id="finalScore" style="color:#ffd700">0</b></p>
+    <p class="desc" style="margin-bottom:10px;">Собранные цепочки:</p>
+    <div class="final-list" id="finalList"></div>
+    <button class="btn" onclick="goToStart()">🔄 Играть снова</button>
+  </div>
+
+</div>
+
+<div id="factPopup"></div>
+
+<script>
+// ==================== ДАННЫЕ ====================
+const CHAINS = [
+  { id:1, vitamin:"B12", fact:"Нужен для нервов и крови, переносит кислород", product:"Мясо, рыба, яйца" },
+  { id:2, vitamin:"B6",  fact:"Помогает настроению и обмену белков",          product:"Курица, банан, картофель" },
+  { id:3, vitamin:"B1",  fact:"Даёт энергию из углеводов",                    product:"Свинина, овсянка, орехи" },
+  { id:4, vitamin:"B9",  fact:"Нужен для роста клеток",                       product:"Шпинат, брокколи, фасоль" },
+  { id:5, vitamin:"B2",  fact:"Помогает коже и зрению",                       product:"Молоко, сыр, яйца" }
+];
+
+const COLS = 3;
+const ROWS = 7;
+const RED_ROW = 0;
+const MAX_SAME_TYPE = 6;
+const FALL_SPEED = 70;
+const SPAWN_DELAY = 2.0;
+
+let board = [];
+let score = 0;
+let collected = [];
+let gameActive = false;
+let selected = null;
+let busy = false;
+let falling = null;
+let rafId = null;
+let lastTime = 0;
+let spawnTimer = 0;
+
+let blockEls = [];
+let nextBlockUid = 1;
+
+let colLefts = [];
+let colWidths = [];
+let cellHeight = 0;
+let fieldW = 0;
+let fieldH = 0;
+let padding = 8;
+let gap = 6;
+
+function rand(n){ return Math.floor(Math.random()*n); }
+function chainById(id){ return CHAINS.find(c=>c.id===id); }
+function blockText(type, chain){
+  if(type==="vitamin") return chain.vitamin;
+  if(type==="fact") return chain.fact;
+  return chain.product;
+}
+function makeBlock(type, chainId){
+  const ch = chainById(chainId);
+  return { type, chainId, text: blockText(type, ch), uid: nextBlockUid++ };
+}
+function initBoard(){
+  board = [];
+  blockEls = [];
+  for(let c=0;c<COLS;c++){
+    board.push(new Array(ROWS).fill(null));
+    blockEls.push(new Array(ROWS).fill(null));
+  }
+}
+
+// ==================== ГЕОМЕТРИЯ ====================
+function measure(){
+  const wrap = document.getElementById('boardWrap');
+  const r = wrap.getBoundingClientRect();
+  fieldW = r.width;
+  fieldH = r.height;
+  padding = 8; gap = 6;
+  const innerW = fieldW - padding*2 - gap*2;
+  const total = 1 + 1.6 + 1.6;
+  colWidths = [innerW*(1/total), innerW*(1.6/total), innerW*(1.6/total)];
+  colLefts = [];
+  let x = padding;
+  for(let c=0;c<COLS;c++){ colLefts.push(x); x += colWidths[c] + gap; }
+  cellHeight = fieldH / ROWS;
+}
+
+// ==================== СТАРТ ====================
+function goToStart(){
+  document.getElementById('startScreen').style.display = 'block';
+  document.getElementById('gameScreen').style.display = 'none';
+  document.getElementById('gameOverScreen').style.display = 'none';
+  gameActive = false; busy = false; selected = null; falling = null;
+  if(rafId) cancelAnimationFrame(rafId);
+  rafId = null;
+  document.getElementById('scene').innerHTML = '';
+}
+
+function startGame(){
+  document.getElementById('startScreen').style.display = 'none';
+  document.getElementById('gameScreen').style.display = 'block';
+  document.getElementById('gameOverScreen').style.display = 'none';
+
+  score = 0; collected = []; selected = null; busy = false; falling = null; spawnTimer = 0;
+  document.getElementById('scoreVal').textContent = '0';
+  document.getElementById('speedBtn').disabled = false;
+  document.getElementById('finishBtn').disabled = false;
+  document.getElementById('scene').innerHTML = '';
+  nextBlockUid = 1;
+
+  initBoard();
+  fillStartRows();
+  gameActive = true;
+
+  setTimeout(()=>{
+    measure();
+    renderAll(true);
+    lastTime = performance.now();
+    if(rafId) cancelAnimationFrame(rafId);
+    rafId = requestAnimationFrame(gameLoop);
+  }, 40);
+}
+
+window.addEventListener('resize', ()=>{
+  if(gameActive){ measure(); renderAll(true); }
+});
+
+function fillStartRows(){
+  const ids = [1, 2, 3]; 
+  let vIds = [...ids].sort(() => Math.random() - 0.5);
+  let fIds = [...ids].sort(() => Math.random() - 0.5);
+  let pIds = [...ids].sort(() => Math.random() - 0.5);
+
+  let clash = false;
+  for(let i=0; i<3; i++) {
+    if(vIds[i] === fIds[i] && fIds[i] === pIds[i]) clash = true;
+  }
+  while(clash) {
+    fIds = [...ids].sort(() => Math.random() - 0.5);
+    clash = false;
+    for(let i=0; i<3; i++) {
+      if(vIds[i] === fIds[i] && fIds[i] === pIds[i]) clash = true;
+    }
+  }
+
+  for(let i=0;i<3;i++){
+    const r = ROWS - 1 - i;
+    board[0][r] = makeBlock('vitamin', vIds[i]);
+    board[1][r] = makeBlock('fact', fIds[i]);
+    board[2][r] = makeBlock('product', pIds[i]);
+  }
+}
+
+function applyGravity(){
+  for(let c=0;c<COLS;c++){
+    const blocks = [];
+    for(let r=0;r<ROWS;r++) if(board[c][r]) blocks.push(board[c][r]);
+    for(let r=0;r<ROWS;r++) board[c][r] = null;
+    let idx = ROWS - blocks.length;
+    for(let i=0;i<blocks.length;i++) board[c][idx+i] = blocks[i];
+  }
+}
+
+// ==================== ИГРОВОЙ ЦИКЛ ====================
+function gameLoop(now){
+  if(!gameActive) return;
+  const dt = Math.min(0.1, (now - lastTime) / 1000);
+  lastTime = now;
+
+  if(!falling && !busy){
+    spawnTimer += dt;
+    if(spawnTimer >= SPAWN_DELAY){
+      spawnTimer = 0;
+      startFall();
+    }
+  }
+
+  if(falling){
+    falling.y += FALL_SPEED * dt;
+    const targetRow = getLandingRow(falling.col);
+    const targetY = targetRow * cellHeight;
+    if(falling.y >= targetY){
+      falling.y = targetY;
+      falling.el.style.top = falling.y + 'px';
+      landBlock();
+    } else {
+      falling.el.style.top = falling.y + 'px';
+    }
+  }
+
+  rafId = requestAnimationFrame(gameLoop);
+}
+
+function getLandingRow(col){
+  let topOccupied = -1;
+  for(let r=0;r<ROWS;r++){
+    if(board[col][r] !== null){ topOccupied = r; break; }
+  }
+  return (topOccupied === -1) ? ROWS - 1 : topOccupied - 1;
+}
+
+function startFall(){
+  if(!gameActive || busy || falling) return;
+  const spec = nextSpawnBlock();
+  if(!spec) { endGame(); return; }
+
+  const block = makeBlock(spec.type, spec.chainId);
+  const colMap = { vitamin:0, fact:1, product:2 };
+  const col = colMap[block.type];
+
+  const targetRow = getLandingRow(col);
+  if(targetRow < 1){ endGame(); return; }
+
+  const el = document.createElement('div');
+  el.className = 'falling-block ' + block.type;
+  el.textContent = block.text;
+  el.style.left = colLefts[col] + 'px';
+  el.style.width = colWidths[col] + 'px';
+  el.style.height = (cellHeight - 4) + 'px';
+  el.style.top = (-cellHeight) + 'px';
+  document.getElementById('scene').appendChild(el);
+
+  falling = { block, col, targetRow, y: -cellHeight, el };
+}
+
+function landBlock(){
+  if(!falling) return;
+  const { block, col, el } = falling;
+
+  const targetRow = getLandingRow(col);
+  if(targetRow < 1){
+    el.remove();
+    falling = null;
+    endGame();
+    return;
+  }
+
+  el.remove();
+  falling = null;
+  board[col][targetRow] = block;
+
+  if(countType(block.type) > MAX_SAME_TYPE){ renderAll(true); endGame(); return; }
+
+  if(targetRow <= RED_ROW){
+    let hasBelow = false;
+    for(let r=targetRow+1;r<ROWS;r++){
+      if(board[col][r] !== null){ hasBelow = true; break; }
+    }
+    if(hasBelow){ renderAll(true); endGame(); return; }
+  }
+
+  applyGravity();
+  renderAll(false);
+  checkBurns();
+}
+
+function countType(type){
+  let n = 0;
+  for(let c=0;c<COLS;c++) for(let r=0;r<ROWS;r++){
+    if(board[c][r] && board[c][r].type === type) n++;
+  }
+  return n;
+}
+
+function nextSpawnBlock(){
+  let vCount = 0, fCount = 0, pCount = 0;
+  let vColFull = true, fColFull = true, pColFull = true;
+
+  for(let r=0; r<ROWS; r++) {
+    if (board[0][r]) vCount++;
+    if (board[1][r]) fCount++;
+    if (board[2][r]) pCount++;
+  }
+  if (vCount < ROWS - 1) vColFull = false;
+  if (fCount < ROWS - 1) fColFull = false;
+  if (pCount < ROWS - 1) pColFull = false;
+
+  if (vColFull && fColFull && pColFull) return null;
+
+  if(Math.random() < 0.7){
+    const inc = findIncompleteChain();
+    if(inc) {
+      if ((inc.missingType === 'vitamin' && !vColFull) || 
+          (inc.missingType === 'fact' && !fColFull) || 
+          (inc.missingType === 'product' && !pColFull)) {
+        return { type: inc.missingType, chainId: inc.chainId };
+      }
+    }
+  }
+
+  let availableTypes = [];
+  if (!vColFull) availableTypes.push({type:'vitamin', count: vCount});
+  if (!fColFull) availableTypes.push({type:'fact', count: fCount});
+  if (!pColFull) availableTypes.push({type:'product', count: pCount});
+
+  availableTypes.sort((a,b) => a.count - b.count);
+  
+  const minCount = availableTypes[0].count;
+  const rarest = availableTypes.filter(t => t.count === minCount);
+  const chosenType = rarest[Math.floor(Math.random() * rarest.length)].type;
+
+  const ch = CHAINS[rand(CHAINS.length)];
+  return { type: chosenType, chainId: ch.id };
+}
+
+function findIncompleteChain(){
+  const present = {};
+  for(let c=0;c<COLS;c++) for(let r=0;r<ROWS;r++){
+    const b = board[c][r];
+    if(b){
+      if(!present[b.chainId]) present[b.chainId] = new Set();
+      present[b.chainId].add(b.type);
+    }
+  }
+  const candidates = [];
+  for(const id in present){
+    const s = present[id];
+    if(s.size === 2){
+      const missing = ['vitamin','fact','product'].find(t => !s.has(t));
+      candidates.push({ chainId: parseInt(id), missingType: missing });
+    }
+  }
+  if(candidates.length === 0) return null;
+  return candidates[rand(candidates.length)];
+}
+
+// ==================== УСКОРЕНИЕ ====================
+function speedUp(){
+  if(!gameActive || busy) return;
+  if(falling){
+    falling.y = getLandingRow(falling.col) * cellHeight;
+    falling.el.style.top = falling.y + 'px';
+    landBlock();
+  } else {
+    spawnTimer = 0;
+    startFall();
+  }
+}
+
+let touchStartY = null;
+let touchStartX = null;
+const boardWrapEl = document.getElementById('boardWrap');
+boardWrapEl.addEventListener('touchstart', e=>{
+  const t = e.touches[0];
+  touchStartY = t.clientY;
+  touchStartX = t.clientX;
+}, {passive: true});
+boardWrapEl.addEventListener('touchend', e=>{
+  if(touchStartY === null) return;
+  const t = e.changedTouches[0];
+  const dy = t.clientY - touchStartY;
+  const dx = t.clientX - touchStartX;
+  if(dy > 50 && dy > Math.abs(dx)){
+    speedUp();
+  }
+  touchStartY = null;
+  touchStartX = null;
+}, {passive: true});
+
+// ==================== РЕНДЕР ====================
+function renderAll(full){
+  const scene = document.getElementById('scene');
+  if(!cellHeight) return;
+
+  if(full){
+    scene.innerHTML = '';
+    for(let c=0;c<COLS;c++) for(let r=0;r<ROWS;r++) blockEls[c][r] = null;
+    for(let c=0;c<COLS;c++){
+      for(let r=0;r<ROWS;r++){
+        const b = board[c][r];
+        if(!b) continue;
+        const el = createBlockEl(b, c, r);
+        blockEls[c][r] = el;
+        scene.appendChild(el);
+      }
+    }
+  } else {
+    for(let c=0;c<COLS;c++){
+      for(let r=0;r<ROWS;r++){
+        const b = board[c][r];
+        const existing = blockEls[c][r];
+
+        if(!b){
+          if(existing){ existing.remove(); blockEls[c][r] = null; }
+          continue;
+        }
+        if(!existing){
+          const el = createBlockEl(b, c, r);
+          blockEls[c][r] = el;
+          scene.appendChild(el);
+        } else if(existing.dataset.uid !== String(b.uid)){
+          existing.remove();
+          const el = createBlockEl(b, c, r);
+          blockEls[c][r] = el;
+          scene.appendChild(el);
+        } else {
+          existing.style.top = (r * cellHeight) + 'px';
+          existing.dataset.row = r;
+          existing.classList.toggle('selected',
+            selected && selected.col===c && selected.row===r);
+        }
+      }
+    }
+  }
+}
+
+function createBlockEl(b, c, r){
+  const el = document.createElement('div');
+  el.className = 'block ' + b.type;
+  el.textContent = b.text;
+  el.style.left = colLefts[c] + 'px';
+  el.style.top = (r * cellHeight) + 'px';
+  el.style.width = colWidths[c] + 'px';
+  el.style.height = (cellHeight - 4) + 'px';
+  el.dataset.col = c;
+  el.dataset.row = r;
+  el.dataset.uid = b.uid;
+  if(selected && selected.col===c && selected.row===r){
+    el.classList.add('selected');
+  }
+  el.addEventListener('click', (e) => {
+    const t = e.currentTarget;
+    onBlockClick(parseInt(t.dataset.col), parseInt(t.dataset.row));
+  });
+  return el;
+}
+
+// ==================== КЛИКИ ====================
+function onBlockClick(col, row){
+  if(!gameActive || busy) return;
+  const b = board[col][row];
+  if(!b){ selected = null; renderAll(false); return; }
+
+  if(selected && selected.col === col && selected.row === row){
+    selected = null;
+    renderAll(false);
+    return;
+  }
+  if(!selected){
+    selected = { col, row };
+    renderAll(false);
+    return;
+  }
+  if(selected.col !== col){
+    selected = { col, row };
+    renderAll(false);
+    return;
+  }
+
+  const r1 = selected.row;
+  const r2 = row;
+  selected = null;
+
+  const tmp = board[col][r1];
+  board[col][r1] = board[col][r2];
+  board[col][r2] = tmp;
+
+  const el1 = blockEls[col][r1];
+  const el2 = blockEls[col][r2];
+  blockEls[col][r1] = el2;
+  blockEls[col][r2] = el1;
+
+  if(el1){
+    el1.dataset.row = r2;
+    el1.style.top = (r2 * cellHeight) + 'px';
+    el1.classList.add('swapping');
+    setTimeout(()=> el1.classList.remove('swapping'), 320);
+  }
+  if(el2){
+    el2.dataset.row = r1;
+    el2.style.top = (r1 * cellHeight) + 'px';
+    el2.classList.add('swapping');
+    setTimeout(()=> el2.classList.remove('swapping'), 320);
+  }
+
+  renderAll(false);
+  setTimeout(()=>{ checkBurns(); }, 320);
+}
+
+// ==================== СГОРАНИЕ ====================
+function checkBurns(){
+  if(!gameActive) return;
+  const toBurn = [];
+  for(let r=1;r<ROWS;r++){
+    const b0 = board[0][r];
+    const b1 = board[1][r];
+    const b2 = board[2][r];
+    if(b0 && b1 && b2 && b0.chainId === b1.chainId && b1.chainId === b2.chainId){
+      toBurn.push(r);
+    }
+  }
+  if(toBurn.length === 0){ busy = false; return; }
+
+  busy = true;
+  toBurn.forEach(r=>{
+    for(let c=0;c<COLS;c++){
+      const el = blockEls[c][r];
+      if(el) el.classList.add('burn');
+    }
+  });
+
+  const firstChain = chainById(board[0][toBurn[0]].chainId);
+  showFact(`✅ ${firstChain.vitamin} — ${firstChain.fact}. Содержится в: ${firstChain.product}.`);
+
+  setTimeout(()=>{
+    toBurn.forEach(r=>{
+      const chainId = board[0][r].chainId;
+      const ch = chainById(chainId);
+      if(!collected.find(c=>c.id===chainId)) collected.push(ch);
+      score += 10;
+      document.getElementById('scoreVal').textContent = score;
+      for(let c=0;c<COLS;c++){
+        board[c][r] = null;
+        const el = blockEls[c][r];
+        if(el){ el.remove(); blockEls[c][r] = null; }
+      }
+    });
+    applyGravity();
+    renderAll(false);
+    busy = false;
+    setTimeout(()=>{ checkBurns(); }, 250);
+  }, 420);
+}
+
+// ==================== ФАКТ-ПОПАП ====================
+let factTimeout = null;
+function showFact(text){
+  const popup = document.getElementById('factPopup');
+  popup.textContent = text;
+  popup.classList.add('show');
+  if(factTimeout) clearTimeout(factTimeout);
+  factTimeout = setTimeout(()=> popup.classList.remove('show'), 3200);
+}
+
+// ==================== КОНЕЦ ====================
+function endGame(){
+  if(!gameActive) return; // Защита от повторного вызова
+  gameActive = false; busy = false; selected = null; falling = null;
+  if(rafId) cancelAnimationFrame(rafId);
+  rafId = null;
+  
+  document.getElementById('speedBtn').disabled = true;
+  document.getElementById('finishBtn').disabled = true;
+  
+  document.getElementById('gameScreen').style.display = 'none';
+  document.getElementById('gameOverScreen').style.display = 'block';
+  document.getElementById('finalScore').textContent = Math.floor(score / 10);
+
+  const list = document.getElementById('finalList');
+  list.innerHTML = '';
+  if(collected.length === 0){
+    list.innerHTML = '<div class="final-item">Пока ни одной цепочки не собрано 😢</div>';
+  } else {
+    collected.forEach(ch=>{
+      const d = document.createElement('div');
+      d.className = 'final-item';
+      d.innerHTML = `<b>${ch.vitamin}</b> — ${ch.fact}. <i style="color:#4aff8c">${ch.product}</i>`;
+      list.appendChild(d);
+    });
+  }
+}
+
+goToStart();
+</script>
+</body>
+</html>
